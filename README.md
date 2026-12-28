@@ -1,6 +1,6 @@
 # 삼국지5 황금판 패드모드 (SAM5Pad)
 
-Kun님의 **삼국지 V 황금판 COMPLETE EDITION**을 게임패드로 하는 모드입니다. 제작자의 허락을 받아 만들었습니다.
+Kun님의 **삼국지 V 황금판 COMPLETE EDITION**을 게임패드로 하는 모드입니다.
 
 - 듀얼센스와 엑스박스 패드 지원 (쓰는 패드에 맞춰 버튼 아이콘이 바뀝니다)
 - HD판(`SAM5GOLD_CE_HD.exe`)과 클래식판(`SAM5GOLD_CE_Classic.exe`) 모두 같은 파일을 씁니다
