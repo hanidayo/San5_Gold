@@ -4,8 +4,8 @@
 #include <stdint.h>
 #include <string.h>
 #include <math.h>
-#define VERSION "0.6.0"
-#define BUILD 6
+#define VERSION "0.7.0"
+#define BUILD 7
 enum{K_UP=1,K_DOWN=2,K_LEFT=4,K_RIGHT=8,K_MENU=16,K_VIEW=32,K_L3=64,K_R3=128,K_LB=256,K_RB=512,K_LT=1024,K_RT=2048,K_A=4096,K_B=8192,K_X=16384,K_Y=32768};
 typedef struct{int on,k;float lx,ly,rx,ry;}Pad;
 extern volatile LONG padHit,padHeld,padPS;extern volatile float padL[2],padR[2];

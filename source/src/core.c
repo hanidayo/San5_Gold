@@ -5,10 +5,17 @@ typedef uint32_t u;
 #define I(a) (*(volatile int*)(u)(a))
 #define TOP M(0x4c5de0)      // 맨 위 창
 // 제작자가 덧붙인 구역은 판·버전마다 자리가 달라 이름으로 찾음
-static u secAt(const char*nm){BYTE*b=(BYTE*)0x400000;IMAGE_NT_HEADERS*h=(void*)(b+((IMAGE_DOS_HEADER*)b)->e_lfanew);IMAGE_SECTION_HEADER*s=IMAGE_FIRST_SECTION(h);for(int i=0;i<h->FileHeader.NumberOfSections;i++)if(!strncmp((char*)s[i].Name,nm,8))return 0x400000+s[i].VirtualAddress;return 0;}
-static u fishAt,titleAt;static void sections(void){static int d;if(d)return;d=1;fishAt=secAt(".fish");titleAt=secAt(".title");}
-#define FX(a) ((a)-0x8d8000u+fishAt)
-#define TX(a) (titleAt?(a)-0x78f000u+titleAt:0x4c5de0)
+#include "syms.h"
+static u symAt[SYMS],fishLo,fishHi;static int fishOk,titleOk;
+static u sec(const char*nm,u*sz){BYTE*b=(BYTE*)0x400000;IMAGE_NT_HEADERS*h=(void*)(b+((IMAGE_DOS_HEADER*)b)->e_lfanew);IMAGE_SECTION_HEADER*s=IMAGE_FIRST_SECTION(h);for(int i=0;i<h->FileHeader.NumberOfSections;i++)if(!strncmp((char*)s[i].Name,nm,8)){*sz=s[i].Misc.VirtualSize;return 0x400000+s[i].VirtualAddress;}return *sz=0;}
+static u secAt(const char*nm){u z;return sec(nm,&z);}
+static int hx(char c){return c<='9'?c-'0':c-'a'+10;}
+static u scan(u lo,u sz,const char*p){int k=0,m[64];for(;p[2*k]&&k<64;k++)m[k]=p[2*k]=='?'?-1:hx(p[2*k])*16+hx(p[2*k+1]);u at=0;const BYTE*b=(BYTE*)lo;for(u i=0;i+k<=sz;i++){int q=0;while(q<k&&(m[q]<0||b[i+q]==m[q]))q++;if(q==k){if(at)return 0;at=lo+i;}}return at;} // 꼭 하나일 때만
+static void sections(void){static int d;if(d)return;d=1;u tz,fz;u t=sec(".title",&tz);fishLo=sec(".fish",&fz);fishHi=fishLo+fz;int bad[SYMS]={0};
+ for(unsigned i=0;i<sizeof symSig/sizeof*symSig;i++){int y=symSig[i].sym,ti=y>=T_BA8;u lo=ti?t:fishLo,z=ti?tz:fz;if(!lo)continue;u a=scan(lo,z,symSig[i].pat);if(!a)continue;if(symSig[i].off!=255)a=M(a+symSig[i].off);if(a<lo||a>=lo+z+4096||(symAt[y]&&symAt[y]!=a)){bad[y]=1;continue;}symAt[y]=a;}
+ fishOk=titleOk=1;for(int y=0;y<SYMS;y++)if(!symAt[y]||bad[y]){if(y>=T_BA8)titleOk=0;else fishOk=0;say("자리를 찾지 못함: %s %d",y>=T_BA8?"메뉴":"낚시",y);}if(!titleOk)for(int y=T_BA8;y<SYMS;y++)symAt[y]=0x4c5de0;}
+#define FX(y) symAt[y]
+#define TX(y) symAt[y]
 static int base; // 게임이 한 겹 쥔 채 도는 화면(낚시 등)에서는 그만큼 빼고 봄
 #define DRAWING (I(0x4b43a4)>base)  // 0이면 게임이 그리는 중이 아님
 #define BTN M(0x4c35c8)      // 게임이 기억하는 마우스 단추
@@ -44,23 +51,23 @@ static int covered(int x,int y,u upto){int g=0;for(u w=TOP;w&&w!=upto&&g<32;w=M(
 static struct{int x0,y0,x1,y1,id;}area[80];static int areas;static u areaKey[6];static DWORD areaT;
 static int isFace(u w){return !IsBadReadPtr((void*)M(w),32)&&M(M(w)+0x18)==0x483830&&*(BYTE*)0x4838d7==0xe8;} // 얼굴 고르기
 static int scanHit(u w,int kind,int x,int y,int ox,int oy){if(kind==2)return((TC int(*)(u,int,int))(0x4838dc+I(0x4838d8)))(w,x-ox,y-oy);if(!kind)return((TC int(*)(u,int,int))0x40efc0)(w,x,y);int p[2]={x-ox,y-oy};int r=((int(*)(int*))0x46d760)(p);return((int(*)(int))0x480310)(r)?0xffff:r;}
-static void menuRows(u w,int zone,int kind){sections();u key[6]={w,M(w+0x8c),M(w+0x90),M(TX(0x790bb0)),M(TX(0x790bac)),(u)I(w+20)};
+static void menuRows(u w,int zone,int kind){sections();u key[6]={w,M(w+0x8c),M(w+0x90),M(TX(T_BB0)),M(TX(T_BAC)),(u)I(w+20)};
  if(memcmp(key,areaKey,sizeof key)||GetTickCount()-areaT>700){memcpy(areaKey,key,sizeof key);areaT=GetTickCount();areas=0;int ox,oy;origin(w,&ox,&oy);int X0=ox,Y0=oy,x1=ox+I(w+16),y1=oy+I(w+20);if(ox<0)ox=0;if(oy<0)oy=0;if(x1>LW())x1=LW();if(y1>LH())y1=LH();
   for(int y=oy+2;y<y1;y+=4)for(int x=ox+2;x<x1;x+=4){int r=scanHit(w,kind,x,y,X0,Y0);if(r==0xffff||r==-1)continue;int k=0;while(k<areas&&area[k].id!=r)k++;if(k==areas){if(areas==80)continue;area[areas].x0=area[areas].x1=x;area[areas].y0=area[areas].y1=y;area[areas++].id=r;}else{if(x<area[k].x0)area[k].x0=x;if(x>area[k].x1)area[k].x1=x;if(y>area[k].y1)area[k].y1=y;}}}
  for(int k=0;k<areas;k++)add(area[k].x0-2,area[k].y0-2,area[k].x1-area[k].x0+4,area[k].y1-area[k].y0+4,kind?T_SPOT:T_MENU,w,w,area[k].id,-1,zone);}
 // ── 낚시: 창 목록에 없는 별도 화면이라 칸 좌표를 직접 넣음 ──
-#define FS FX(0x8e3c64)
+#define FS FX(F_STATE)
 static u fishTop;static DWORD fishIdle;
-static int fishing(void){sections();return fishAt&&!IsBadReadPtr((void*)FX(0x8dca30),4)&&*(u*)FX(0x8dca30)==0x0824448b&&M(FX(0x8f2cdc))>0xffff&&(u)GetWindowLongA(hwnd(),GWL_WNDPROC)==FX(0x8dca30);}
+static int fishing(void){sections();if(!fishOk)return 0;u p=(u)GetWindowLongA(hwnd(),GWL_WNDPROC);return p>=fishLo&&p<fishHi;} // 낚시 중에는 창 처리 함수가 낚시 구역에 있음
 int fishState(void){return fishTop?I(FS):-1;}
-static void fishItems(void){int ox=I(FX(0x8ef634)),oy=I(FX(0x8ef638)),st=I(FS);zones=1;if(st)fishIdle=GetTickCount();
- if(st==5){if(M(FX(0x8f04cc))){int c=I(FX(0x8ef768));for(int i=0;i<c&&i<40;i++)add(ox+0x12+i/12*0x94,oy+0x26+i%12*20,0x92,20,T_SPOT,FS,FS,0x700+i,-1,0);}return;}
- for(int y=0;y<7;y++)for(int x=0;x<11;x++){int px=x*40+24,py=y*38+22;if(((BYTE(*)(int,int))FX(0x8e0a77))(px+8,py+8)&255)add(ox+8+px-20,oy+8+py-19,40,38,T_WATER,FS,FS,0x500+y*16+x,-1,0);}
- for(int i=0;i<5;i++)add(ox+0x1d0+i*0x34,oy+0x4a,44,44,T_SPOT,FS,FS,0x100+i,-1,0);
+static void fishItems(void){int nw=I(FX(F_BTNW))!=32; /* 12월 28일 판부터 칸 배치가 다름 */int ox=I(FX(F_OX)),oy=I(FX(F_OY)),st=I(FS);zones=1;if(st)fishIdle=GetTickCount();
+ if(st==5){if(M(FX(F_BOOK))){int c=I(FX(F_BOOKN));for(int i=0;i<c&&i<40;i++)add(ox+0x12+i/12*0x94,oy+0x26+i%12*20,0x92,20,T_SPOT,FS,FS,0x700+i,-1,0);}return;}
+ for(int y=0;y<7;y++)for(int x=0;x<11;x++){int px=x*40+24,py=y*38+22;if(((BYTE(*)(int,int))FX(F_WATER))(px+8,py+8)&255)add(ox+8+px-20,oy+8+py-19,40,38,T_WATER,FS,FS,0x500+y*16+x,-1,0);}
+ for(int i=0;i<5;i++)add(ox+0x1d0+i*(nw?55:52),oy+0x4a,44,44,T_SPOT,FS,FS,0x100+i,-1,0);
  for(int i=0;i<18;i++)add(ox+0x1d0+i%6*44,oy+0x92+i/6*44,44,44,T_SPOT,FS,FS,0x200+i,-1,0);
- for(int k=0;k<3;k++){int c=I(FX(0x8e3d38)+k*4),m=I(FX(0x8e3d44)+k*4),x=I(FX(0x8e3d2c)+k*4);BYTE*p=((BYTE*(*)(int))FX(0x8e31fa))(k);if(c>0&&c<9)for(int i=0;i<m&&i<40;i++)if(p[i*8]<0xfe)add(ox+x+i%c*34,oy+0x134+i/c*26,34,26,T_SPOT,FS,FS,0x300+k*64+i,-1,0);}
- for(int i=0;i<4;i++)add(ox+I(FX(0x8e3cfc)+i*4),oy+0x1e6,I(FX(0x8e3d0c)+i*4),30,T_SPOT,FS,FS,0x800+i,-1,0);
- add(ox+0x298,oy+0x1e6,64,30,T_SPOT,FS,FS,0x600,GetTickCount()-fishIdle>1300?P_STOP:-1,0);}
+ for(int k=0;k<3;k++){int c=I(FX(F_BOXC)+k*4),m=I(FX(F_BOXN)+k*4),x=I(FX(F_BOXX)+k*4);BYTE*p=((BYTE*(*)(int))FX(F_LIST))(k);if(c>0&&c<9)for(int i=0;i<m&&i<40;i++)if(p[i*8]<0xfe)add(ox+x+i%c*34,oy+0x134+i/c*26,34,26,T_SPOT,FS,FS,0x300+k*64+i,-1,0);}
+ for(int i=0;i<4;i++)add(ox+I(FX(F_BTNX)+i*4),oy+0x1e6,I(FX(F_BTNW)+i*4),30,T_SPOT,FS,FS,0x800+i,-1,0);
+ add(ox+(nw?0x290:0x298),oy+0x1e6,nw?72:64,30,T_SPOT,FS,FS,0x600,GetTickCount()-fishIdle>1300?P_STOP:-1,0);}
 static void collect(void){n=0;zones=0;listWin=numWin=mapWin=0;int g=0;
  if(fishTop&&TOP==fishTop){fishItems();return;}
  if(TOP&&!IsBadReadPtr((void*)TOP,0x48)&&(M(TOP)==0x4992c8||M(TOP)==0x4993c0)){ // 회의: 신하를 가리켜 의견을 듣고 고름
@@ -141,9 +148,10 @@ static void gridPlace(void){int ox=I(BAT+0x34),oy=I(BAT+0x38),c=I(BAT+0x2c),r=I(
 #define FIRSTROW(f) (I((f)->obj+0x90))
 static int same(const It*a,const It*b){return a->type==b->type&&a->obj==b->obj&&(a->type==T_PUSH||a->type==T_TOGGLE||a->id==b->id);}
 static int find(const It*f){for(int i=0;i<n;i++)if(same(&it[i],f))return i;return -1;}
-static void remember(void){if(!keep.obj||(keep.win==FS&&keep.id==0x600)||(keep.type==T_MENU&&handler(keep.obj)==H_BAT))return;for(int i=0;i<32;i++)if(memo[i].win==keep.win){memo[i].obj=keep.obj;memo[i].id=keep.id;memo[i].type=keep.type;return;}int i=memoAt++&31;memo[i].win=keep.win;memo[i].obj=keep.obj;memo[i].id=keep.id;memo[i].type=keep.type;}
+static void remember(void){if((keep.type==T_TOGGLE&&handler(keep.win)==H_LIST)||!keep.obj||(keep.win==FS&&keep.id==0x600)||(keep.type==T_MENU&&handler(keep.obj)==H_BAT))return;for(int i=0;i<32;i++)if(memo[i].win==keep.win){memo[i].obj=keep.obj;memo[i].id=keep.id;memo[i].type=keep.type;return;}int i=memoAt++&31;memo[i].win=keep.win;memo[i].obj=keep.obj;memo[i].id=keep.id;memo[i].type=keep.type;}
 static int home(void){int f=I(0x4ab32c);return f>=1&&f<=32?((int(*)(int))0x440450)(f):-1;} // 지금 세력의 본거지 도시
 static int byId(int id);static int pageList(void);
+static int hbar(int*x,int*y,int*w){if(!listWin||!n||it[0].win!=listWin||zones>1)return 0;int ox,oy,g=0;origin(listWin,&ox,&oy);for(u c=M(listWin+0x44);c&&g<60;c=M(c+0x20),g++){if(!handler(c))break;if(M(c)==0x499110&&I(c+16)>100&&I(c+20)>0&&I(c+20)<40){*x=ox+I(c+8);*y=oy+I(c+12);*w=I(c+16);return 1;}}return 0;} // 목록의 가로 스크롤 막대
 static int start(void){for(int m=0;m<32;m++)if(memo[m].win&&memo[m].win==it[0].win)for(int i=0;i<n;i++)if(it[i].win==memo[m].win&&it[i].id==memo[m].id&&it[i].type==memo[m].type)return i;
  if(M(it[0].win)==0x4992c8)for(int i=0;i<n;i++)if(it[i].id==0x702)return i;
  if(it[0].win==FS){for(int i=0;i<n;i++)if(it[i].id==0x500+3*16+6)return i;return 0;}
@@ -194,7 +202,7 @@ static int digits(void){return n>=16&&it[0].win>0xffff&&byId(0x210)>=0&&byId(0x2
 // 눌린 그림이 테두리만 바뀌어 구분이 안 되는 단추 (결정 · 중지 · 전환 · 숫자 창의 색 단추 · 청록 글자 단추)
 static int classic(void){static int c=-1;if(c<0)c=secAt(".cebg")<0x600000;return c;} // 클래식판은 눌림 그림이 옅음
 static int faint(const It*f){if(f->win==mapWin&&f->type==T_PUSH&&f->w<24)return 1;if(classic()&&f->pic>=0)return 1;int p=f->pic;return M(f->obj)==0x499050||p==P_OK||p==P_STOP||p==P_SWAP||p==0xa2c0||(p>=0x5880&&p<=0x6aa0);}
-static int bigPage(void){return n&&it[0].win>0xffff&&(handler(it[0].win)==H_CITY||(I(it[0].win+8)==0&&I(it[0].win+12)==0&&I(it[0].win+16)>=LW()));} // 게임이 스스로 ◆로 표시하는 큰 화면
+static int bigPage(void){return n&&it[0].win>0xffff&&it[0].win!=listWin&&(handler(it[0].win)==H_CITY||(I(it[0].win+8)==0&&I(it[0].win+12)==0&&I(it[0].win+16)>=LW()));} // 게임이 스스로 ◆로 표시하는 큰 화면
 static int spot(int id){for(int i=0;i<n;i++)if(it[i].win==mapWin&&it[i].type==T_SPOT&&it[i].id==id)return i;return -1;} // 1 낚시 2 상인
 static int grpAt(int h){return grpKey[h].id<0?spot(1):byMain(grpKey[h].id);}
 static int cityAt(int id){for(int i=0;i<n;i++)if(it[i].type==T_CITY&&it[i].id==id)return i;return -1;}
@@ -217,7 +225,7 @@ static int fishPad(int held,DWORD t){int st=fishTop&&TOP==fishTop?force?force:I(
  if(st==4&&h){hits=(hits&~K_A)|K_B;}else if(h&K_RT)hits|=K_B;if(trig&(st==4?~0:K_RT))held|=K_B;return held;} // 찌가 잠기면 A 도 낚아채기
 static void fishGo(int z){int c=-1;if(cur>=0&&fishZone(&it[cur])==z)z=0;if(z==1){c=find(&fishBag);if(c<0)c=fishAtId(0x200);}else if(z==2){c=find(&fishFish);if(c<0)c=fishBasket();}else{c=find(&fishWater);if(c<0)c=start();}if(c>=0)focus(c);} // 접히지 않은 명령 창
 static void icons(void){Icon l[64];int k=0;
- if(mode==1&&cfgIcons){if(cur>=0){It*f=&it[cur];int own=bigPage()&&(f->type==T_PUSH||f->type==T_TOGGLE||(f->type==T_SPOT&&f->obj!=f->win));if(own);else if(f->type==T_PUSH&&faint(f))l[k++]=f->win==mapWin&&f->w<24?(Icon){f->x+f->w/2,f->y+f->h+1,100,0}:classic()&&f->w<=48?(Icon){f->x+f->w/2,f->y,100,0}:(Icon){f->x-4,f->y+f->h/2+3,100,0};else if(f->type==T_TOGGLE)l[k++]=(Icon){f->x-3,f->y+f->h/2,100,0};else if(f->type==T_WATER){if(!I(FS))l[k++]=(Icon){f->x+f->w/2,f->y+f->h/2,100,0};}else if(f->type==T_SPOT)l[k++]=M(f->win)==0x4998f8?(Icon){f->x+4,f->y+f->h/2,100,0}:M(f->win)==0x4992c8?(Icon){f->x+f->w/2+8,f->y+6,100,0}:(Icon){f->x+f->w/2,f->y-1,100,0};else if(f->type==T_CITY)l[k++]=(Icon){f->x+16,f->y-6,100,0};else if(f->type==T_ROW&&(!M(f->obj+0x5ec)||byPic(P_OK)>=0))l[k++]=(Icon){f->x-3,f->y+10,100,0};}
+ if(mode==1&&cfgIcons){if(cur>=0){It*f=&it[cur];int own=bigPage()&&(f->type==T_PUSH||f->type==T_TOGGLE||(f->type==T_SPOT&&f->obj!=f->win));if(own);else if(f->win==listWin&&listWin&&f->type==T_TOGGLE)l[k++]=(Icon){f->x+f->w/2,f->y,100,0};else if(f->type==T_PUSH&&faint(f))l[k++]=f->win==mapWin&&f->w<24?(Icon){f->x+f->w/2,f->y+f->h+1,100,0}:classic()&&f->w<=48?(Icon){f->x+f->w/2,f->y,100,0}:(Icon){f->x-4,f->y+f->h/2+3,100,0};else if(f->type==T_TOGGLE)l[k++]=(Icon){f->x-3,f->y+f->h/2,100,0};else if(f->type==T_WATER){if(!I(FS))l[k++]=(Icon){f->x+f->w/2,f->y+f->h/2,100,0};}else if(f->type==T_SPOT)l[k++]=M(f->win)==0x4998f8?(Icon){f->x+4,f->y+f->h/2,100,0}:M(f->win)==0x4992c8?(Icon){f->x+f->w/2+8,f->y+6,100,0}:(Icon){f->x+f->w/2,f->y-1,100,0};else if(f->type==T_CITY)l[k++]=(Icon){f->x+16,f->y-6,100,0};else if(f->type==T_ROW&&(!M(f->obj+0x5ec)||byPic(P_OK)>=0))l[k++]=(Icon){f->x-3,f->y+10,100,0};}
   int a=n?byPic(P_OK):-1,b=n?byPic(P_STOP):-1;if(fishIdleNow()&&cur>=0&&it[cur].type!=T_WATER)b=-1;if(a>=0)l[k++]=it[a].w>=100?(Icon){it[a].x+it[a].w/2-29,it[a].y+it[a].h/2,2,15}:(Icon){it[a].x+1,it[a].y+1,2,13};if(b>=0)l[k++]=it[b].w>=100?(Icon){it[b].x+it[b].w/2-48,it[b].y+it[b].h/2,1,15}:(Icon){it[b].x+1,it[b].y+1,1,13};
   if(numWin&&n&&it[0].win==numWin){int ox,oy;origin(numWin,&ox,&oy);l[k++]=(Icon){ox-2,oy+8,6,13};l[k++]=(Icon){ox+194,oy+8,7,13};for(int i=0;i<n;i++)if(it[i].win==numWin&&(it[i].id==0x20f||it[i].id==0x20d))l[k++]=(Icon){it[i].x+it[i].w,it[i].y+2,it[i].id==0x20f?5:4,13};}
   if(n&&it[0].win>0xffff&&isFace(it[0].win)){int a=byId(0x64),b=byId(0x65);if(a>=0)l[k++]=(Icon){it[a].x+(it[a].w>=100?it[a].w/2-40:2),it[a].y+(it[a].w>=100?it[a].h/2:1),4,14};if(b>=0)l[k++]=(Icon){it[b].x+(it[b].w>=100?it[b].w/2-40:it[b].w-2),it[b].y+(it[b].w>=100?it[b].h/2:1),5,14};}
@@ -225,6 +233,7 @@ static void icons(void){Icon l[64];int k=0;
   if(digits()){static const struct{int id,ic;}q[]={{0x21d,4},{0x213,7},{0x217,6},{0xc8,2},{0xc9,1}};for(int j=0;j<5;j++){It*f=&it[byId(q[j].id)];l[k++]=(Icon){j<3?f->x+f->w/2+17:f->x+f->w/2-(j==4?48:29),f->y+f->h/2+(j<3?1:0),q[j].ic,14};}}
   if(typing()){static const struct{int id,ic;}q[]={{0x61b,2},{0x613,3},{0x61f,9},{0x620,1}};for(int j=0;j<4;j++){It*f=&it[byId(q[j].id)];l[k++]=(Icon){j<2?f->x+f->w-2:f->x+f->w/2-(j==3?48:29),j<2?f->y+2:f->y+f->h/2,q[j].ic,j<2?13:15};}}
   if(popBoth()){int ox,oy;origin(TOP,&ox,&oy);l[k++]=(Icon){ox+2,oy+2,2,14};}
+  {int x,y,w;if(hbar(&x,&y,&w)){l[k++]=(Icon){x+4,y+8,6,17};l[k++]=(Icon){x+w-4,y+8,7,17};}}
   {int a=toolAt();if(a>=0)l[k++]=(Icon){it[a].x,it[a].y,8,15};}
   if(fishIdleNow()){for(int h=0;h<4;h++){int i=fishAtId(fishKey[h].id);if(i>=0)l[k++]=(Icon){it[i].x+2,it[i].y,fishKey[h].ic,15};}int i=fishAtId(0x200);if(i>=0)l[k++]=(Icon){it[i].x+2,it[i].y+1,4,19};i=fishBasket();if(i>=0)l[k++]=(Icon){it[i].x+2,it[i].y+1,5,19};}
   else if(fishTop&&TOP==fishTop&&(I(FS)==4||I(FS)==6)&&fishWater.obj)l[k++]=(Icon){fishWater.x+fishWater.w/2,fishWater.y-22,7,30}; // 지금 누르기
@@ -256,12 +265,12 @@ void coreTick(void){static int in;if(in)return;DWORD t=GetTickCount();if(t-lastT
  POINT r;GetCursorPos(&r);if(devRun)realAt=r;if(mode&&(abs(r.x-realAt.x)>4||abs(r.y-realAt.y)>4)){if(!DRAWING)collect();setMode(0);}if(!mode)realAt=r; // 마우스를 움직이면 마우스로
 
  if(fishing()){if(!fishTop){fishTop=TOP;fishIdle=t;}base=1;}else if(fishTop){fishTop=0;base=0;}
- {static int fs;static DWORD tug;int s=fishState();if(s!=fs){if(s==4)padRumble(150,220,260);else if(s==5&&(fs==4||fs==6))padRumble(90,120,350);else if(s==1)padRumble(0,70,60);fs=s;}static int jerk;if(s==6){int j=I(FX(0x8ef9bc));if(j!=jerk){padRumble(255,220,380);tug=t+200;}else if((BTN&1)&&(int)(t-tug)>220){tug=t;padRumble(20,90,120);}jerk=j;}}
+ {static int fs;static DWORD tug;int s=fishState();if(s!=fs){if(s==4)padRumble(150,220,260);else if(s==5&&(fs==4||fs==6))padRumble(90,120,350);else if(s==1)padRumble(0,70,60);fs=s;}static int jerk;if(s==6){int j=I(FX(F_JERK));if(j!=jerk){padRumble(255,220,380);tug=t+200;}else if((BTN&1)&&(int)(t-tug)>220){tug=t;padRumble(20,90,120);}jerk=j;}}
  if(mode==1)held=fishPad(held,t);
  static DWORD busyT;if(DRAWING){ // 연출·메시지 중: 아이콘은 숨기고 A/B 는 화면을 눌러 넘기기로
   if(!busyT)busyT=t|1;if(t-busyT>150){hudShow(h,0,0,800,592);if(down){if(t-downT>=70)release();}else if(t-upT>40&&hit(K_A|K_B|K_MENU)){if(!mode||(!lx&&!ly)){lx=LW()/2;ly=LH()/2;}press(0);}hits=0;}in=0;return;}
  if(busyT&&t-busyT>150)hits=0;busyT=0;
- collect();
+ collect();{int x,y,w;if(hbar(&x,&y,&w)){add(x,y,16,16,T_SPOT,listWin,listWin,0x900,-1,9);add(x+w-16,y,16,16,T_SPOT,listWin,listWin,0x901,-1,9);}}
 #ifdef DEV
  devDump();
  if(devGo>=0){if(!mode&&n){focus(-1);setMode(1);}for(int i=0;i<n;i++)if(it[i].id==devGo&&it[i].type!=T_CITY&&it[i].type!=T_ROW){unpaint();focus(i);break;}devGo=-1;}
@@ -288,8 +297,9 @@ static int refr;static DWORD refT;if(TOP!=prevTop){refr=2;refT=t+200;prevTop=TOP
    grp=g;if(g||dirLock){dir=0;hits&=~15;repN=0;}}
   if(!down){if(dir){int d=dir&K_UP?K_UP:dir&K_DOWN?K_DOWN:dir&K_LEFT?K_LEFT:K_RIGHT;if(d!=repDir||!repN||t>=repT){if(d!=repDir)repN=0;repDir=d;repT=t+(repN?90:330);repN++;{int DX=d==K_RIGHT?1:d==K_LEFT?-1:0,DY=d==K_DOWN?1:d==K_UP?-1:0;if(gridOn)gridMove(DX,DY);else move(DX,DY);}hits&=~15;}}
    else{repN=0;repDir=0;if(hit(15)){}}
-   if(n&&numWin&&it[0].win==numWin){static DWORD bt;static int bn;int d=held&K_RT?1:held&K_LT?-1:0;hit(K_LT|K_RT);if(!d)bn=0;else if(t>=bt||!bn){bt=t+(bn?110:300);int p=I(numWin+0xcc)+d*(bn>8?8:bn>2?4:2);bn++;if(p<0)p=0;if(p>176)p=176;int ox,oy;origin(numWin,&ox,&oy);lx=ox+8+p;ly=oy+8;press(0);tapWait=1;}}
-   else if(!digits()){if(hit(K_LT))zone(-1);if(hit(K_RT))zone(1);}}
+   int hx0,hy0,hw0;if(n&&numWin&&it[0].win==numWin){static DWORD bt;static int bn;int d=held&K_RT?1:held&K_LT?-1:0;hit(K_LT|K_RT);if(!d)bn=0;else if(t>=bt||!bn){bt=t+(bn?110:300);int p=I(numWin+0xcc)+d*(bn>8?8:bn>2?4:2);bn++;if(p<0)p=0;if(p>176)p=176;int ox,oy;origin(numWin,&ox,&oy);lx=ox+8+p;ly=oy+8;press(0);tapWait=1;}}
+   else if(hbar(&hx0,&hy0,&hw0)){static DWORD bt;int d=held&K_RT?1:held&K_LT?-1:0;hit(K_LT|K_RT);if(d&&!down&&!tapWait&&!backOn&&t>=bt){bt=t+160;for(int q=n-1;q>=0;q--)if(it[q].zone==9&&it[q].id==(d<0?0x900:0x901)){tapBack(q);break;}}}
+  else if(!digits()){if(hit(K_LT))zone(-1);if(hit(K_RT))zone(1);}}
   if(fishTop&&TOP==fishTop&&cur>=0&&it[cur].win==FS&&!I(FS)){int z=fishZone(&it[cur]);if(!z)fishWater=it[cur];else if(z==1)fishBag=it[cur];else if(z==2)fishFish=it[cur];}
   if(onMain()&&cur>=0){if(it[cur].type==T_CITY)lastCity=it[cur].id;else if(bigMain()&&it[cur].id!=0x201)menuAt=it[cur];}
   paint();if(refr&&t>=refT){refr--;refT=t+400;if(painted&&paintedRow<0&&alive(painted)&&(M(painted+0x24)&1))draw(paintedWin,painted,1);}
@@ -334,7 +344,7 @@ int coreDump(char*b,int cap){int l=0;
  if(gridOn){for(int y=0;y<24;y++){for(int x=0;x<25;x++)P("%x ",cell[y][x]);P("\n");}}for(int y=0;gridOn&&y<24;y++)for(int x=0;x<25;x++)if(cell[y][x]&8){int u_=((int(*)(int,int))0x43b950)(x,y);P("부대 %d (%d,%d) 편 %d 끝 %d 우리 %d\n",u_,x,y,((int(*)(int))0x417740)(u_),((int(*)(int))0x417dc0)(u_),mine(x,y));}P("grid %d (%d,%d) view %d,%d %dx%d\n",gridOn,gx,gy,I(BAT+0x34),I(BAT+0x38),I(BAT+0x2c),I(BAT+0x30));
  if(cur>=0)P("focus type %d id %x pic %x\n",it[cur].type,it[cur].id,it[cur].pic);
  int g=0;for(u w=TOP;w&&g<20;w=M(w+0x20),g++){u h=handler(w);if(!h)break;int ox,oy;origin(w,&ox,&oy);P("win %08x vt %x h %x id %x fl %x [%d,%d %dx%d] h2 %x h3 %x h7 %x\n",w,M(w),h,I(w+4),M(w+0x24),ox,oy,I(w+16),I(w+20),M(M(w)+8),M(M(w)+12),M(M(w)+28));
-  if(h==H_MENU){P("  menu");for(int i=0x74;i<0xc0;i+=4)P(" %x",M(w+i));P("\n  page %x bac %x ba8 %x\n",M(TX(0x790bb0)),M(TX(0x790bac)),M(TX(0x790ba8)));if(M(TX(0x790bb0))&&!IsBadReadPtr((void*)M(TX(0x790bb0)),0x330)){for(int i=0x300;i<0x330;i+=4)P(" %x",M(M(TX(0x790bb0))+i));P("\n");}}if(h==H_MENU||h==H_INFO||h==H_CITY){for(int i=0;i<n;i++)if(it[i].win==w)P("  item %d id %x [%d,%d %dx%d]\n",i,it[i].id,it[i].x,it[i].y,it[i].w,it[i].h);}
+  if(h==H_MENU){P("  menu");for(int i=0x74;i<0xc0;i+=4)P(" %x",M(w+i));P("\n  page %x bac %x ba8 %x\n",M(TX(T_BB0)),M(TX(T_BAC)),M(TX(T_BA8)));if(M(TX(T_BB0))&&!IsBadReadPtr((void*)M(TX(T_BB0)),0x330)){for(int i=0x300;i<0x330;i+=4)P(" %x",M(M(TX(T_BB0))+i));P("\n");}}if(h==H_MENU||h==H_INFO||h==H_CITY){for(int i=0;i<n;i++)if(it[i].win==w)P("  item %d id %x [%d,%d %dx%d]\n",i,it[i].id,it[i].x,it[i].y,it[i].w,it[i].h);}
   int q=0;if(g<6)for(u c=M(w+0x44);c&&q<70;c=M(c+0x20),q++){u hh=handler(c);if(!hh)break;P("  %x h %x id %x [%d,%d %dx%d] fl %x pic %x en %x\n",M(c),hh,I(c+4),ox+I(c+8),oy+I(c+12),I(c+16),I(c+20),M(c+0x24),I(c+0x28),I(c+0x34));
    if((M(c+4)&0xf000)==0xf000){int z=0;for(u e=M(c+0x44);e&&z<40;e=M(e+0x20),z++){u h3=handler(e);if(!h3)break;P("     . %x h %x id %x [%d,%d %dx%d] fl %x pic %x en %x\n",M(e),h3,I(e+4),I(e+8),I(e+12),I(e+16),I(e+20),M(e+0x24),I(e+0x28),I(e+0x34));}}}}
  return l;}
