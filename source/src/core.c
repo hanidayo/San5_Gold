@@ -57,10 +57,10 @@ static void menuRows(u w,int zone,int kind){sections();u key[6]={w,M(w+0x8c),M(w
  for(int k=0;k<areas;k++)add(area[k].x0-2,area[k].y0-2,area[k].x1-area[k].x0+4,area[k].y1-area[k].y0+4,kind?T_SPOT:T_MENU,w,w,area[k].id,-1,zone);}
 // ── 낚시: 창 목록에 없는 별도 화면이라 칸 좌표를 직접 넣음 ──
 #define FS FX(F_STATE)
-static u fishTop;static DWORD fishIdle;
+static u fishTop;static DWORD fishIdle,fishIn;
 static int fishing(void){sections();if(!fishOk)return 0;u p=(u)GetWindowLongA(hwnd(),GWL_WNDPROC);return p>=fishLo&&p<fishHi;} // 낚시 중에는 창 처리 함수가 낚시 구역에 있음
 int fishState(void){return fishTop?I(FS):-1;}
-static void fishItems(void){int nw=I(FX(F_BTNW))!=32; /* 12월 28일 판부터 칸 배치가 다름 */int ox=I(FX(F_OX)),oy=I(FX(F_OY)),st=I(FS);zones=1;if(st)fishIdle=GetTickCount();
+static void fishItems(void){int nw=I(FX(F_BTNW))!=32; /* 12월 28일 판부터 칸 배치가 다름 */int ox=I(FX(F_OX)),oy=I(FX(F_OY)),st=I(FS);zones=1;if(st&&st<0x100)fishIdle=GetTickCount()-(st==5&&M(FX(F_BOOK))?1000:0); /* 0x100 이상은 들어올 때의 준비 상태 */
  if(st==5){if(M(FX(F_BOOK))){int c=I(FX(F_BOOKN));for(int i=0;i<c&&i<40;i++)add(ox+0x12+i/12*0x94,oy+0x26+i%12*20,0x92,20,T_SPOT,FS,FS,0x700+i,-1,0);}return;}
  for(int y=0;y<7;y++)for(int x=0;x<11;x++){int px=x*40+24,py=y*38+22;if(((BYTE(*)(int,int))FX(F_WATER))(px+8,py+8)&255)add(ox+8+px-20,oy+8+py-19,40,38,T_WATER,FS,FS,0x500+y*16+x,-1,0);}
  for(int i=0;i<5;i++)add(ox+0x1d0+i*(nw?55:52),oy+0x4a,44,44,T_SPOT,FS,FS,0x100+i,-1,0);
@@ -112,9 +112,13 @@ static void press(int right){if(down)return;down=1;downBtn=right;downT=GetTickCo
 static void release(void){if(!down)return;down=0;upT=GetTickCount();PostMessageA(hwnd(),downBtn?WM_RBUTTONUP:WM_LBUTTONUP,0,at());}
 static void key(int vk){UINT sc=MapVirtualKeyA(vk,0);PostMessageA(hwnd(),WM_KEYDOWN,vk,1|sc<<16);PostMessageA(hwnd(),WM_KEYUP,vk,0xC0000001|sc<<16);}
 static void wheel(int d){POINT p;LPARAM l=at();p.x=(short)LOWORD(l);p.y=(short)HIWORD(l);ClientToScreen(hwnd(),&p);PostMessageA(hwnd(),WM_MOUSEWHEEL,MAKEWPARAM(0,(short)(d*120)),MAKELPARAM(p.x,p.y));}
+static int classic(void);
 static void focus(int i){cur=i;if(i>=0){keep=it[i];lx=it[i].x+it[i].w/2;ly=it[i].y+it[i].h/2;}}
 static void toReal(void){double s;int ox,oy;hudRect(hwnd(),LW(),LH(),&s,&ox,&oy);POINT p={ox+(int)((lx+.5)*s),oy+(int)((ly+.5)*s)};ClientToScreen(hwnd(),&p);SetCursorPos(p.x,p.y);setAt=realAt=p;}
-static void setMode(int m){if(m==mode)return;release();if(mode==1)unpaint();mode=m;if(m==2){if(lx<=0&&ly<=0){lx=LW()/2;ly=LH()/2;}fx=lx;fy=ly;toReal();SetCursor(LoadCursorA(0,(LPCSTR)IDC_ARROW));}if(m==1)SetCursor(0);}
+// 게임의 마우스 오버 색: 화면 층이 WM_MOUSEMOVE 로만 위치를 알므로 포커스 자리를 알려 줌. 진짜 마우스의 것은 패드 중에 가려 냄(main.c)
+static u hovObj;static DWORD hovT;static LPARAM hovAt;
+static void hover(int reset){u o=!reset&&mode==1&&!classic()&&cur>=0&&cur<n&&it[cur].type==T_TOGGLE&&!down?it[cur].obj:0;LPARAM l=o?at():0;DWORD t=GetTickCount();if(!reset&&o==hovObj&&l==hovAt&&(!o||t-hovT<500))return;if(reset||!o)PostMessageA(hwnd(),WM_MOUSELEAVE,OURS,0);else PostMessageA(hwnd(),WM_MOUSEMOVE,OURS,l);hovObj=o;hovAt=l;hovT=t;}
+static void setMode(int m){if(m==mode)return;if(m==1||hovObj)hover(1);release();if(mode==1)unpaint();mode=m;if(m==2){if(lx<=0&&ly<=0){lx=LW()/2;ly=LH()/2;}fx=lx;fy=ly;toReal();SetCursor(LoadCursorA(0,(LPCSTR)IDC_ARROW));}if(m==1)SetCursor(0);}
 // ── 전장: 32px 칸 단위 이동. 화면 밖 칸으로 가면 가장자리에 커서를 두어 게임이 지도를 넘기게 함 ──
 #define BAT 0x4baed8
 static int gx=-1,gy,gridOn,popSel; // popSel: 부대 명령창에서 단추 쪽을 고르는 중(X 로 지도와 오감)
@@ -177,7 +181,7 @@ static int pageEnd(int dy){int a=-1;for(int i=0;i<n;i++)if(it[i].type==T_PUSH&&i
 static void move(int dx,int dy){if(!n)return;if(cur<0){focus(start());return;}It*f=&it[cur];
  if(dy&&pageList()&&f->type==T_PUSH&&f->id>=0x300&&f->id<0x320&&cur==pageEnd(dy)&&n>=14&&byId(0x30c)>=0){wheel(-dy);return;}
  if(f->type==T_ROW&&dy){int j=cur+dy;if(j>=0&&j<n&&it[j].type==T_ROW&&it[j].obj==f->obj){focus(j);return;}u w=f->obj;int first=I(w+0x5c0),vis=I(w+0x5c8),tot=I(w+0x5d0);if(dy>0?first+vis<tot:first>0){wheel(-dy);busyScroll=dy;wheelT=GetTickCount();return;}}
- int j=go(cur,dx,dy);if(j<0&&f->type==T_ROW&&dy)for(int i=0;i<n;i++)if(it[i].win==f->win&&it[i].type!=T_ROW&&(j<0||(dy>0?it[i].y>it[j].y:it[i].y<it[j].y)))j=i;
+ int j=go(cur,dx,dy);if(j<0&&f->type==T_ROW&&dy)for(int i=0;i<n;i++)if(it[i].win==f->win&&it[i].type!=T_ROW&&it[i].zone!=9&&(j<0||(dy>0?it[i].y>it[j].y:it[i].y<it[j].y)))j=i;
  if(j>=0&&it[j].pic==-2){foldFor(it[j].id);return;}
  if(j>=0)focus(j);}
 static void zone(int d){if(zones<2||cur<0)return;int z=(it[cur].zone+d+zones)%zones,b=-1;double best=1e18;for(int i=0;i<n;i++)if(it[i].zone==z&&it[i].pic!=-2){double a=it[i].x+it[i].w/2-lx,c=it[i].y+it[i].h/2-ly,q=a*a+c*c;if(q<best){best=q;b=i;}}if(b>=0)focus(b);}
@@ -201,7 +205,7 @@ static int typing(void){return n>=33&&it[0].win>0xffff&&I(it[0].win+16)>=LW()&&b
 static int digits(void){return n>=16&&it[0].win>0xffff&&byId(0x210)>=0&&byId(0x213)>=0&&byId(0x217)>=0&&byId(0x21d)>=0&&byId(0xc8)>=0&&byId(0xc9)>=0;} // 등록 화면의 숫자판
 // 눌린 그림이 테두리만 바뀌어 구분이 안 되는 단추 (결정 · 중지 · 전환 · 숫자 창의 색 단추 · 청록 글자 단추)
 static int classic(void){static int c=-1;if(c<0)c=secAt(".cebg")<0x600000;return c;} // 클래식판은 눌림 그림이 옅음
-static int faint(const It*f){if(f->win==mapWin&&f->type==T_PUSH&&f->w<24)return 1;if(classic()&&f->pic>=0)return 1;int p=f->pic;return M(f->obj)==0x499050||p==P_OK||p==P_STOP||p==P_SWAP||p==0xa2c0||(p>=0x5880&&p<=0x6aa0);}
+static int faint(const It*f){if(f->win==mapWin&&f->type==T_PUSH&&f->w<24)return 1;if(classic()&&f->pic>=0)return 1;int p=f->pic;return M(f->obj)==0x499050||p==P_OK||p==P_STOP||p==P_SWAP||(p>=0x5880&&p<=0x6aa0);}
 static int bigPage(void){return n&&it[0].win>0xffff&&it[0].win!=listWin&&(handler(it[0].win)==H_CITY||(I(it[0].win+8)==0&&I(it[0].win+12)==0&&I(it[0].win+16)>=LW()));} // 게임이 스스로 ◆로 표시하는 큰 화면
 static int spot(int id){for(int i=0;i<n;i++)if(it[i].win==mapWin&&it[i].type==T_SPOT&&it[i].id==id)return i;return -1;} // 1 낚시 2 상인
 static int grpAt(int h){return grpKey[h].id<0?spot(1):byMain(grpKey[h].id);}
@@ -224,8 +228,14 @@ static int fishPad(int held,DWORD t){int st=fishTop&&TOP==fishTop?force?force:I(
  if(st==6){held&=~(K_RT|K_B);hits&=~(K_A|K_B);if(trig){held|=K_A;if(!down)hits|=K_A;}return held;} // 줄 겨루기: 누르면 감고 떼면 풂
  if(st==4&&h){hits=(hits&~K_A)|K_B;}else if(h&K_RT)hits|=K_B;if(trig&(st==4?~0:K_RT))held|=K_B;return held;} // 찌가 잠기면 A 도 낚아채기
 static void fishGo(int z){int c=-1;if(cur>=0&&fishZone(&it[cur])==z)z=0;if(z==1){c=find(&fishBag);if(c<0)c=fishAtId(0x200);}else if(z==2){c=find(&fishFish);if(c<0)c=fishBasket();}else{c=find(&fishWater);if(c<0)c=start();}if(c>=0)focus(c);} // 접히지 않은 명령 창
+// 어보 한 줄의 글자 수(반 칸). 아직 못 낚은 것은 ? ? ?
+static int bookLen(int i){static u nm,got,map;static int st;if(!st){st=-1;u z=fishHi-fishLo;nm=scan(fishLo,z,"be????????895424108bc28bcac1f80583e11f");got=scan(fishLo,z,"c1f80583e11f528b3c85????????d3ef");map=scan(fishLo,z,"83fb287d068883????????");if(nm&&got&&map){nm=M(nm+1);got=M(got+10);map=M(map+7);st=1;}}
+ if(st<0||i<0||i>=40)return 9;int f=*(BYTE*)(map+i);if(!(M(got+f/32*4)>>(f&31)&1))return 5;u p=M(nm+f*12);if(p<0x10000||IsBadReadPtr((void*)p,20))return 9;int l=0;while(l<16&&*(BYTE*)(p+l))l++;return l;}
 static void icons(void){Icon l[64];int k=0;
- if(mode==1&&cfgIcons){if(cur>=0){It*f=&it[cur];int own=bigPage()&&(f->type==T_PUSH||f->type==T_TOGGLE||(f->type==T_SPOT&&f->obj!=f->win));if(own);else if(f->win==listWin&&listWin&&f->type==T_TOGGLE)l[k++]=(Icon){f->x+f->w/2,f->y,100,0};else if(f->type==T_PUSH&&faint(f))l[k++]=f->win==mapWin&&f->w<24?(Icon){f->x+f->w/2,f->y+f->h+1,100,0}:classic()&&f->w<=48?(Icon){f->x+f->w/2,f->y,100,0}:(Icon){f->x-4,f->y+f->h/2+3,100,0};else if(f->type==T_TOGGLE)l[k++]=(Icon){f->x-3,f->y+f->h/2,100,0};else if(f->type==T_WATER){if(!I(FS))l[k++]=(Icon){f->x+f->w/2,f->y+f->h/2,100,0};}else if(f->type==T_SPOT)l[k++]=M(f->win)==0x4998f8?(Icon){f->x+4,f->y+f->h/2,100,0}:M(f->win)==0x4992c8?(Icon){f->x+f->w/2+8,f->y+6,100,0}:(Icon){f->x+f->w/2,f->y-1,100,0};else if(f->type==T_CITY)l[k++]=(Icon){f->x+16,f->y-6,100,0};else if(f->type==T_ROW&&(!M(f->obj+0x5ec)||byPic(P_OK)>=0))l[k++]=(Icon){f->x-3,f->y+10,100,0};}
+ if(mode==1&&cfgIcons){if(cur>=0){It*f=&it[cur];int own=bigPage()&&(f->type==T_PUSH||f->type==T_TOGGLE||(f->type==T_SPOT&&f->obj!=f->win));if(own||f->zone==9);else if(f->type==T_TOGGLE&&!classic()); /* HD 판은 게임의 마우스 오버 색으로 */
+   else if(f->win==listWin&&listWin&&f->type==T_PUSH&&f->w>=60)l[k++]=(Icon){f->x+f->w+4,f->y+f->h/2,100,0}; /* 나열순 */
+   else if(f->win==listWin&&listWin&&f->type==T_TOGGLE)l[k++]=(Icon){f->x-1,f->y+f->h/2,100,0};else if(f->type==T_PUSH&&classic()&&faint(f))l[k++]=(f->win==mapWin&&f->w<24)||(classic()&&f->w<=48)?(Icon){f->x-2,f->y+f->h/2,100,0}:(Icon){f->x-4,f->y+f->h/2+3,100,0};else if(f->type==T_TOGGLE)l[k++]=(Icon){f->x-3,f->y+f->h/2,100,0};else if(f->type==T_WATER){if(!I(FS))l[k++]=(Icon){f->x+f->w/2,f->y+f->h/2,100,0};}else if(f->type==T_SPOT&&f->win==FS&&f->id>=0x600)l[k++]=f->id>=0x700&&f->id<0x800?(Icon){f->x+37+bookLen(f->id-0x700)*8+5,f->y+10,100,0}:(Icon){f->x+6,f->y+f->h/2,100,0}; /* 어보 이름 뒤, 아래 단추의 글자 앞 */
+   else if(f->type==T_SPOT&&f->win==mapWin)l[k++]=(Icon){f->x-2,f->y+f->h/2,100,0};else if(f->type==T_SPOT)l[k++]=M(f->win)==0x4998f8?(Icon){f->x+4,f->y+f->h/2,100,0}:M(f->win)==0x4992c8?(Icon){f->x+f->w/2+8,f->y+6,100,0}:(Icon){f->x+f->w/2,f->y-1,100,0};else if(f->type==T_CITY){int one=f->id==7||f->id==20||f->id==22||f->id==34,x=f->x+(one?3:-5);l[k++]=(Icon){x<4?4:x,f->y+28,100,0};} /* 도시 이름 앞. 업 초 완 오는 한 글자 */else if(f->type==T_ROW&&(!M(f->obj+0x5ec)||byPic(P_OK)>=0))l[k++]=(Icon){f->x-3,f->y+10,100,0};}
   int a=n?byPic(P_OK):-1,b=n?byPic(P_STOP):-1;if(fishIdleNow()&&cur>=0&&it[cur].type!=T_WATER)b=-1;if(a>=0)l[k++]=it[a].w>=100?(Icon){it[a].x+it[a].w/2-29,it[a].y+it[a].h/2,2,15}:(Icon){it[a].x+1,it[a].y+1,2,13};if(b>=0)l[k++]=it[b].w>=100?(Icon){it[b].x+it[b].w/2-48,it[b].y+it[b].h/2,1,15}:(Icon){it[b].x+1,it[b].y+1,1,13};
   if(numWin&&n&&it[0].win==numWin){int ox,oy;origin(numWin,&ox,&oy);l[k++]=(Icon){ox-2,oy+8,6,13};l[k++]=(Icon){ox+194,oy+8,7,13};for(int i=0;i<n;i++)if(it[i].win==numWin&&(it[i].id==0x20f||it[i].id==0x20d))l[k++]=(Icon){it[i].x+it[i].w,it[i].y+2,it[i].id==0x20f?5:4,13};}
   if(n&&it[0].win>0xffff&&isFace(it[0].win)){int a=byId(0x64),b=byId(0x65);if(a>=0)l[k++]=(Icon){it[a].x+(it[a].w>=100?it[a].w/2-40:2),it[a].y+(it[a].w>=100?it[a].h/2:1),4,14};if(b>=0)l[k++]=(Icon){it[b].x+(it[b].w>=100?it[b].w/2-40:it[b].w-2),it[b].y+(it[b].w>=100?it[b].h/2:1),5,14};}
@@ -233,9 +243,9 @@ static void icons(void){Icon l[64];int k=0;
   if(digits()){static const struct{int id,ic;}q[]={{0x21d,4},{0x213,7},{0x217,6},{0xc8,2},{0xc9,1}};for(int j=0;j<5;j++){It*f=&it[byId(q[j].id)];l[k++]=(Icon){j<3?f->x+f->w/2+17:f->x+f->w/2-(j==4?48:29),f->y+f->h/2+(j<3?1:0),q[j].ic,14};}}
   if(typing()){static const struct{int id,ic;}q[]={{0x61b,2},{0x613,3},{0x61f,9},{0x620,1}};for(int j=0;j<4;j++){It*f=&it[byId(q[j].id)];l[k++]=(Icon){j<2?f->x+f->w-2:f->x+f->w/2-(j==3?48:29),j<2?f->y+2:f->y+f->h/2,q[j].ic,j<2?13:15};}}
   if(popBoth()){int ox,oy;origin(TOP,&ox,&oy);l[k++]=(Icon){ox+2,oy+2,2,14};}
-  {int x,y,w;if(hbar(&x,&y,&w)){l[k++]=(Icon){x+4,y+8,6,17};l[k++]=(Icon){x+w-4,y+8,7,17};}}
+  {int x,y,w;if(hbar(&x,&y,&w)){l[k++]=(Icon){x-28,y+8,6,17};l[k++]=(Icon){x-10,y+8,18,17};}}
   {int a=toolAt();if(a>=0)l[k++]=(Icon){it[a].x,it[a].y,8,15};}
-  if(fishIdleNow()){for(int h=0;h<4;h++){int i=fishAtId(fishKey[h].id);if(i>=0)l[k++]=(Icon){it[i].x+2,it[i].y,fishKey[h].ic,15};}int i=fishAtId(0x200);if(i>=0)l[k++]=(Icon){it[i].x+2,it[i].y+1,4,19};i=fishBasket();if(i>=0)l[k++]=(Icon){it[i].x+2,it[i].y+1,5,19};}
+  if(fishIdleNow()||(fishTop&&TOP==fishTop&&I(FS)==0x100&&n>70&&GetTickCount()-fishIn>30)){for(int h=0;h<4;h++){int i=fishAtId(fishKey[h].id);if(i>=0)l[k++]=(Icon){it[i].x+2,it[i].y,fishKey[h].ic,15};}int i=fishAtId(0x200);if(i>=0)l[k++]=(Icon){it[i].x+2,it[i].y+1,4,19};i=fishBasket();if(i>=0)l[k++]=(Icon){it[i].x+2,it[i].y+1,5,19};}
   else if(fishTop&&TOP==fishTop&&(I(FS)==4||I(FS)==6)&&fishWater.obj)l[k++]=(Icon){fishWater.x+fishWater.w/2,fishWater.y-22,7,30}; // 지금 누르기
   int sw=n?byPic(P_SWAP):-1;if(sw>=0)l[k++]=(Icon){it[sw].x+1,it[sw].y+1,3,13};
   if(onMain()&&bigMain()){static const struct{int id,ic;}q[]={{0x100,2},{0x104,3},{0x105,9},{0x106,15},{0x200,8},{0x201,16}};
@@ -258,13 +268,37 @@ BOOL coreCursor(POINT*p,BOOL(WINAPI*real)(POINT*)){
  for(int i=0;i<6;i++){q=(POINT){X,Y};f(h,&q);if(q.x==lx&&q.y==ly)break;X+=q.x<lx?1:q.x>lx?-1:0;Y+=q.y<ly?1:q.y>ly?-1:0;}
  p->x=X;p->y=Y;return ok;}
 int devMain(void){return TOP&&handler(TOP)==H_MAP&&!DRAWING;}
+// ── 도움말 내용: 왼쪽은 지금 화면, 오른쪽은 어디서나 ──
+static int helpOn;static const HelpRow*hl;static int hn;
+#define R(...) static const HelpRow __VA_ARGS__
+R(hMain[]={{-2,-1,"본 화면"},{4,11,"외교"},{4,12,"계략"},{4,14,"특수"},{5,11,"군사"},{5,13,"인사"},{5,14,"내정"},{5,12,"낚시 (한 번 더 누르면 상인)"},{2,-1,"이동에 포커스"},{15,-1,"(길게) 휴양"},{3,-1,"정보"},{9,-1,"기능"},{16,-1,"(길게) 명령 창 접기, 펴기"},{8,-1,"장수 목록"},{1,-1,"명령 창과 지도의 도시 오가기"}});
+R(hList[]={{-2,-1,"목록"},{10,-1,"줄 고르기"},{0,-1,"선택"},{2,-1,"결정"},{3,-1,"전환"},{1,-1,"중지"},{4,5,"여러 줄 넘기기"},{6,18,"스크롤 (상하좌우)"},{8,-1,"왼쪽 위 도구 단추와 목록 오가기"}});
+R(hBat[]={{-2,-1,"전투"},{10,-1,"칸 이동"},{0,-1,"부대 선택, 이동, 공격할 적 선택"},{4,5,"우리 부대 차례로"},{-1,-1,"부대를 고른 뒤에는 가까운 적부터"},{2,-1,"지도와 명령 단추 오가기"},{1,-1,"취소, 전투 메뉴 (명령종료 등)"},{6,18,"지도 위아래로 밀기"}});
+R(hFish[]={{-2,-1,"낚시"},{10,-1,"찌 던질 곳 고르기"},{0,-1,"던지기"},{7,-1,"찌가 잠기면 낚아채기"},{-1,-1,"줄 겨루기: 누르면 감고 떼면 풂"},{4,-1,"소지품과 물 오가기"},{5,-1,"잡은 물고기와 물 오가기"},{2,-1,"어보"},{3,-1,"하사"},{8,-1,"보관 늘리기"},{9,-1,"장비 만들기"},{1,-1,"물로 돌아가기, 나가기"}});
+R(hNum[]={{-2,-1,"숫자 입력"},{6,7,"줄이기, 늘리기"},{4,5,"최소, 최대"},{10,-1,"숫자 단추 고르기"},{0,-1,"누르기"},{2,-1,"결정"},{1,-1,"중지"}});
+R(hType[]={{-2,-1,"이름 입력"},{10,-1,"글자 고르기"},{0,-1,"글자 넣기"},{2,-1,"지우기"},{3,-1,"쌍자음"},{9,-1,"결정"},{1,-1,"돌아가기"}});
+R(hWin[]={{-2,-1,"메뉴와 창"},{10,-1,"고르기"},{0,-1,"결정"},{1,-1,"돌아가기, 닫기"},{2,-1,"[결정] 단추 바로 누르기"},{4,5,"얼굴 고르기에서 앞뒤 쪽"}});
+R(hAll[]={{-2,-1,"어디서나"},{17,10,"포커스 이동"},{0,-1,"결정"},{1,-1,"뒤로"},{18,-1,"마우스 포인터"},{-2,-1,"포인터를 쓸 때"},{6,-1,"왼쪽 클릭"},{7,-1,"오른쪽 클릭"},{-2,-1,"도움말"},{19,-1,"(길게) 이 도움말"},{-1,-1,"안 쓰는 화면에서는 짧게도 됨"}});
+#undef R
+#define HP(x) (hl=x,hn=sizeof x/sizeof*x)
+static void helpPick(void){if(fishTop&&TOP==fishTop)HP(hFish);else if(n&&numWin&&it[0].win==numWin)HP(hNum);else if(listWin&&n&&it[0].win==listWin)HP(hList);else if(typing())HP(hType);else if(inBattle())HP(hBat);else if(onMain())HP(hMain);else HP(hWin);}
+// 낚시창에 들어간 뒤 6초 동안의 시간 기록(늦게 먹히는 까닭을 찾으려고). 끝나면 SAM5Pad.log 에 한 번 남김
+static DWORD flT;static void fishLog(DWORD t){static DWORD last,from;static char b[560];static int k,st=-9,dr=-9,bt=-9,rd=-9,tot;if(!flT){last=t;return;}
+ if(from!=flT){from=flT;k=tot=0;st=dr=bt=rd=-9;k+=wsprintfA(b,"낚시: 누름 %d",(int)(flT-downT));}
+ if(t-last>90&&k<480)k+=wsprintfA(b+k," 멈춤%d@%d",(int)(t-last),(int)(last-flT));last=t;tot++;
+ int S=I(FX(F_STATE)),D=I(0x4b43a4),B=BTN&3,R=fishTop&&TOP==fishTop&&n>70&&mode==1;
+ if((S!=st||D!=dr||B!=bt||R!=rd)&&k<480){k+=wsprintfA(b+k," %d:%d/%d/%d/%d",(int)(t-flT),S,D,B,R);st=S;dr=D;bt=B;rd=R;}
+ if((int)(t-flT)>6000||!fishTop){say("%s 틱%d",b,tot);flT=0;}}
 void coreTick(void){static int in;if(in)return;DWORD t=GetTickCount();if(t-lastT<8)return;in=1;float dt=(t-lastT)/1000.f;if(dt>.1f)dt=.1f;lastT=t;
  HWND h=hwnd();DWORD pid=0;HWND fg=GetForegroundWindow();if(fg)GetWindowThreadProcessId(fg,&pid);
- if(!h||(!devRun&&pid!=GetCurrentProcessId())){InterlockedExchange(&padHit,0);release();if(mode==1&&!DRAWING){collect();unpaint();}mode=0;hudShow(h,0,0,800,592);in=0;return;}
- hits|=InterlockedExchange(&padHit,0);int held=padHeld;if(mode==2){if(held&K_LT)held|=K_A;if(held&K_RT)held|=K_B;if(hits&K_LT)hits|=K_A;if(hits&K_RT)hits|=K_B;hits&=~(K_LT|K_RT);} /* 포인터: L2 왼쪽 클릭, R2 오른쪽 클릭 */ float LX=padL[0],LY=padL[1],RX=padR[0],RY=padR[1];
+ if(!h||(!devRun&&pid!=GetCurrentProcessId())){InterlockedExchange(&padHit,0);release();if(mode==1&&!DRAWING){collect();unpaint();}mode=0;helpOn=0;helpHide();hudShow(h,0,0,800,592);in=0;return;}
+ hits|=InterlockedExchange(&padHit,0);int held=padHeld;if(mode==2){if(held&K_RT)held|=K_B;if(hits&K_RT)hits|=K_B;hits&=~K_RT;if(DRAWING){if(hits&K_LT)hits|=K_A;hits&=~K_LT;}} /* 포인터: L2 왼쪽 클릭, R2 오른쪽 클릭 */ float LX=padL[0],LY=padL[1],RX=padR[0],RY=padR[1];
+ if(helpOn){if(hits||DRAWING){helpOn=0;helpHide();dirLock=1;hits=0;}else{helpShow(h,hl,hn,hAll,sizeof hAll/sizeof*hAll);hudShow(h,0,0,800,592);in=0;return;}}
  POINT r;GetCursorPos(&r);if(devRun)realAt=r;if(mode&&(abs(r.x-realAt.x)>4||abs(r.y-realAt.y)>4)){if(!DRAWING)collect();setMode(0);}if(!mode)realAt=r; // 마우스를 움직이면 마우스로
 
- if(fishing()){if(!fishTop){fishTop=TOP;fishIdle=t;}base=1;}else if(fishTop){fishTop=0;base=0;}
+ if(fishing()){if(!fishTop){fishTop=TOP;fishIdle=t-1300;fishIn=t;flT=t?t:1;}base=1;}else if(fishTop){fishTop=0;base=0;}
+ fishLog(t);
+ {static int stash;if(fishTop&&I(FS)==0x100){stash|=hits&(K_B|K_X|K_Y|K_LB|K_RB|K_VIEW|K_MENU);hits=0;}else{if(fishTop)hits|=stash;stash=0;}} // 준비 중에 누른 단추는 준비가 끝나면 실행
  {static int fs;static DWORD tug;int s=fishState();if(s!=fs){if(s==4)padRumble(150,220,260);else if(s==5&&(fs==4||fs==6))padRumble(90,120,350);else if(s==1)padRumble(0,70,60);fs=s;}static int jerk;if(s==6){int j=I(FX(F_JERK));if(j!=jerk){padRumble(255,220,380);tug=t+200;}else if((BTN&1)&&(int)(t-tug)>220){tug=t;padRumble(20,90,120);}jerk=j;}}
  if(mode==1)held=fishPad(held,t);
  static DWORD busyT;if(DRAWING){ // 연출·메시지 중: 아이콘은 숨기고 A/B 는 화면을 눌러 넘기기로
@@ -277,6 +311,18 @@ void coreTick(void){static int in;if(in)return;DWORD t=GetTickCount();if(t-lastT
 #endif
 static int refr;static DWORD refT;if(TOP!=prevTop){refr=2;refT=t+200;prevTop=TOP;rowTop=~0u;popSel=0;repN=0;busyScroll=0;}
  int dir=held&15;if(!dir&&LX*LX+LY*LY>.3f)dir=fabsf(LX)>fabsf(LY)?(LX>0?K_RIGHT:K_LEFT):(LY>0?K_UP:K_DOWN);
+ // L2 를 누른 채 오른쪽 스틱: 목록·전투 지도 스크롤. 그 화면에서 L2 짧게는 뗄 때 실행
+ float SX=0,SY=0;int scr=0;int side=0;static int ltWait,ltUsed;{int x,y,w,bt=inBattle();scr=bt?(I(BAT+0x30)<24?1:0):listWin&&n&&it[0].win==listWin?((I(listWin+0x5d0)>I(listWin+0x5c8))|(hbar(&x,&y,&w)?2:0)):pageList()?1:0;
+  if(scr&&(hits&K_LT)){hits&=~K_LT;ltWait=1;ltUsed=0;}
+  if(ltWait){if(held&K_LT){if(scr&&(RX||RY)){SX=RX;SY=RY;RX=RY=0;ltUsed=1;if(!mode)hits|=K_R3<<20;}held&=~K_LT;}else{ltWait=0;if(scr&&!ltUsed&&(mode==2||!(listWin&&n&&it[0].win==listWin))){hits|=K_LT;held|=K_LT;}}}
+  if(mode&&(SX||SY)&&!down&&!tapWait&&!backOn){static DWORD st;float a=fabsf(SY);
+   if(a>=fabsf(SX)&&a>.25f){if(t-st>=(DWORD)(190-150*a)){st=t;if(bt){int oy=I(BAT+0x38),vr=I(BAT+0x30);if(SY>0?oy>0:oy+vr<24){mapScroll(SY>0?1:2);oy=I(BAT+0x38);if(gy>=0){if(gy<oy)gy=oy;if(gy>oy+vr-1)gy=oy+vr-1;}}}else wheel(SY>0?1:-1);}}
+   else if(fabsf(SX)>.4f&&(scr&2)){if(mode==2){setMode(1);realAt=r;}side=SX>0?1:-1;}}}
+ if(mode==2){if(held&K_LT)held|=K_A;if(hits&K_LT)hits|=K_A;hits&=~K_LT;}
+ // 보기/Create: 짧게 쓰는 기능이 있으면 그것은 뗄 때, 길게는 도움말. 쓰지 않는 화면에서는 바로 도움말
+ {static int vw;static DWORD vt;if(hits&K_VIEW){hits&=~K_VIEW;if((onMain()&&bigMain())||toolAt()>=0||fishIdleNow()){vw=1;vt=t;}else if(!down)helpOn=1;}
+  if(vw){if(!(held&K_VIEW)){vw=0;hits|=K_VIEW;}else if(t-vt>=500&&!down){vw=0;helpOn=1;}}
+  if(helpOn){helpPick();hits=0;}}
  if(!mode&&(hits||dir||RX||RY)){if(!n)focus(-1);setMode((RX||RY)?2:1);if((hits&~15)&&n){int e=hits&K_A;hits&=~(e|15);}if(dir){repDir=dir&K_UP?K_UP:dir&K_DOWN?K_DOWN:dir&K_LEFT?K_LEFT:K_RIGHT;repN=1;repT=t+400;hits&=~15;}} // 첫 입력은 패드로 바꾸기만(취소는 바로 받음)
  if(mode==2&&onMain()&&(hits&(K_X|K_Y|K_LB|K_RB|K_MENU|K_VIEW))){setMode(1);realAt=r;}
  if(mode==2&&dir&&n){setMode(1);realAt=r;}
@@ -284,7 +330,8 @@ static int refr;static DWORD refT;if(TOP!=prevTop){refr=2;refT=t+200;prevTop=TOP
  if(mode==1){
   if(wantCity&&onMain()&&!bigMain()){int c=cityAt(wantCity);if(c>=0)keep=it[c];wantCity=0;}
   if(wantMenu&&onMain()&&bigMain()){int c=find(&menuAt);keep=it[c>=0?c:byMain(0x100)];wantMenu=0;}
-  int i=n?find(&keep):-1;if(i<0&&n){i=start();if(busyScroll&&keep.type==T_ROW){int e=-1;for(int j=0;j<n;j++)if(it[j].type==T_ROW&&it[j].obj==keep.obj&&(e<0||busyScroll>0))e=j;if(e>=0)i=e;}}
+  int i=n?find(&keep):-1;if(i<0&&n&&!busyScroll&&keep.type==T_ROW&&listWin&&keep.obj==listWin&&it[0].win==listWin&&prevTop==listWin){int lo=-1,hi=-1;for(int q=0;q<n;q++)if(it[q].type==T_ROW&&it[q].obj==listWin){if(lo<0)lo=q;hi=q;}if(lo>=0)i=keep.id<it[lo].id?lo:hi;}
+  if(i<0&&n){i=start();if(busyScroll&&keep.type==T_ROW){int e=-1;for(int j=0;j<n;j++)if(it[j].type==T_ROW&&it[j].obj==keep.obj&&(e<0||busyScroll>0))e=j;if(e>=0)i=e;}}
   if(busyScroll&&i>=0&&it[i].type==T_ROW){int j=i+busyScroll;if(j>=0&&j<n&&it[j].type==T_ROW&&it[j].obj==it[i].obj){i=j;busyScroll=0;}else if(t-wheelT>300)busyScroll=0;}
   if(!down&&popBoth()&&hit(K_X))popSel=!popSel;
   {static int pk;int k=0;if(popBoth())for(int q=0;q<n;q++)k=k*31+it[q].id+1;if(k!=pk){pk=k;popSel=k&&gx>=0&&(cell[gy][gx]&8)&&!mine(gx,gy);}} // 적을 고르면 공격 종류 단추로
@@ -298,11 +345,12 @@ static int refr;static DWORD refT;if(TOP!=prevTop){refr=2;refT=t+200;prevTop=TOP
   if(!down){if(dir){int d=dir&K_UP?K_UP:dir&K_DOWN?K_DOWN:dir&K_LEFT?K_LEFT:K_RIGHT;if(d!=repDir||!repN||t>=repT){if(d!=repDir)repN=0;repDir=d;repT=t+(repN?90:330);repN++;{int DX=d==K_RIGHT?1:d==K_LEFT?-1:0,DY=d==K_DOWN?1:d==K_UP?-1:0;if(gridOn)gridMove(DX,DY);else move(DX,DY);}hits&=~15;}}
    else{repN=0;repDir=0;if(hit(15)){}}
    int hx0,hy0,hw0;if(n&&numWin&&it[0].win==numWin){static DWORD bt;static int bn;int d=held&K_RT?1:held&K_LT?-1:0;hit(K_LT|K_RT);if(!d)bn=0;else if(t>=bt||!bn){bt=t+(bn?110:300);int p=I(numWin+0xcc)+d*(bn>8?8:bn>2?4:2);bn++;if(p<0)p=0;if(p>176)p=176;int ox,oy;origin(numWin,&ox,&oy);lx=ox+8+p;ly=oy+8;press(0);tapWait=1;}}
-   else if(hbar(&hx0,&hy0,&hw0)){static DWORD bt;int d=held&K_RT?1:held&K_LT?-1:0;hit(K_LT|K_RT);if(d&&!down&&!tapWait&&!backOn&&t>=bt){bt=t+160;for(int q=n-1;q>=0;q--)if(it[q].zone==9&&it[q].id==(d<0?0x900:0x901)){tapBack(q);break;}}}
+   else if(hbar(&hx0,&hy0,&hw0)){static DWORD bt;int d=side;hit(K_LT|K_RT);if(d&&!down&&!tapWait&&!backOn&&t>=bt){bt=t+160;for(int q=n-1;q>=0;q--)if(it[q].zone==9&&it[q].id==(d<0?0x900:0x901)){tapBack(q);break;}}}
+  else if(listWin&&n&&it[0].win==listWin)hit(K_LT|K_RT);
   else if(!digits()){if(hit(K_LT))zone(-1);if(hit(K_RT))zone(1);}}
   if(fishTop&&TOP==fishTop&&cur>=0&&it[cur].win==FS&&!I(FS)){int z=fishZone(&it[cur]);if(!z)fishWater=it[cur];else if(z==1)fishBag=it[cur];else if(z==2)fishFish=it[cur];}
   if(onMain()&&cur>=0){if(it[cur].type==T_CITY)lastCity=it[cur].id;else if(bigMain()&&it[cur].id!=0x201)menuAt=it[cur];}
-  paint();if(refr&&t>=refT){refr--;refT=t+400;if(painted&&paintedRow<0&&alive(painted)&&(M(painted+0x24)&1))draw(paintedWin,painted,1);}
+  hover(0);paint();if(refr&&t>=refT){refr--;refT=t+400;if(painted&&paintedRow<0&&alive(painted)&&(M(painted+0x24)&1))draw(paintedWin,painted,1);}
  }
  if(mode==2){ // 자유 포인터 (진짜 마우스를 움직임)
   if(!n&&!RX&&!RY){RX=LX;RY=LY;}if(RX||RY){float v=420.f*cfgSpeed/100.f;fx+=RX*fabsf(RX)*v*dt;fy-=RY*fabsf(RY)*v*dt;if(fx<0)fx=0;if(fy<0)fy=0;if(fx>LW()-1)fx=LW()-1;if(fy>LH()-1)fy=LH()-1;lx=(int)fx;ly=(int)fy;toReal();}}
@@ -335,7 +383,7 @@ static int refr;static DWORD refT;if(TOP!=prevTop){refr=2;refT=t+200;prevTop=TOP
    hits=0;}
  }else hits=0;
  sweep(mode==1&&cur>=0&&it[cur].type==T_PUSH?it[cur].obj:0);icons();in=0;}
-void modStop(void){if(!DRAWING){collect();release();if(mode==1)unpaint();sweep(0);}mode=0;hudShow(hwnd(),0,0,800,592);quit=1;}
+void modStop(void){helpOn=0;helpHide();if(!DRAWING){collect();release();if(mode==1)unpaint();sweep(0);}mode=0;hudShow(hwnd(),0,0,800,592);quit=1;}
 #ifdef DEV
 
 int coreDump(char*b,int cap){int l=0;

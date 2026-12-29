@@ -17,7 +17,7 @@ static DWORD WINAPI devHost(void*x){(void)x;AddVectoredExceptionHandler(1,veh);c
 #define tick() mod.tick()
 #endif
 static BOOL WINAPI nGet(POINT*p){if(GetCurrentThreadId()==mainTid)tick();return mod.cursor(p,oGet);}
-static BOOL WINAPI nPeek(MSG*m,HWND h,UINT a,UINT b,UINT r){if(GetCurrentThreadId()==mainTid)tick();return oPeek(m,h,a,b,r);}
+static BOOL WINAPI nPeek(MSG*m,HWND h,UINT a,UINT b,UINT r){if(GetCurrentThreadId()==mainTid)tick();BOOL k=oPeek(m,h,a,b,r);if(k&&(r&PM_REMOVE)&&(m->message==WM_MOUSEMOVE||m->message==WM_MOUSELEAVE)){if((DWORD)m->wParam==OURS)m->wParam=0;else if(mod.hide())m->message=WM_NULL;}return k;} // 패드 중에는 숨은 마우스의 오버 효과를 막음
 static HCURSOR WINAPI nCur(HCURSOR c){return oCur(mod.hide()?0:c);}
 static void**slot(const char*name){BYTE*b=(BYTE*)GetModuleHandleA(0);IMAGE_NT_HEADERS*nt=(void*)(b+((IMAGE_DOS_HEADER*)b)->e_lfanew);IMAGE_IMPORT_DESCRIPTOR*d=(void*)(b+nt->OptionalHeader.DataDirectory[1].VirtualAddress);
  for(;d->Name;d++){if(lstrcmpiA((char*)b+d->Name,"user32.dll")||!d->OriginalFirstThunk)continue;u_long*o=(void*)(b+d->OriginalFirstThunk),*f=(void*)(b+d->FirstThunk);for(;*o;o++,f++)if(!(*o&0x80000000)&&!lstrcmpA((char*)b+*o+2,name))return(void**)f;}return 0;}

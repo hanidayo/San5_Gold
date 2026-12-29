@@ -62,7 +62,7 @@ setvbuf(stdout,0,_IONBF,0);selfMod=GetModuleHandleA(0);map(v[1]);CK(coreCheck(),
  // 창이 위에 떴다 닫힌 뒤, 아래 창에는 포커스 하나만 빨강
  tapk(K_RIGHT);tapk(K_RIGHT);M(0x4c5de0)=d;spin(60);tapk(K_UP);M(0x4c5de0)=m;spin(60);tapk(K_UP);{int red=0;for(int j=0;j<13;j++)red+=M(b[j]+0x24)&1;CK(red==1,"one red after popup (%d)",red);}
  // 목록 창: 줄 이동과 휠 넘김
- u l=win(0x4995e8,80,60,500,300,0x2000);I(l+0xa8)=10;I(l+0xac)=40;I(l+0xb0)=460;I(l+0x5c8)=10;I(l+0x5d0)=30;M(0x4c5de0)=l;spin(40);tapk(K_DOWN);CK(tN()==10,"rows %d",tN());for(int i=0;i<9;i++)tapk(K_DOWN);CK(id()==9,"row %d",id());tapk(K_DOWN);I(l+0x5c0)=1;spin(40);CK(id()==10,"row after scroll %d",id());
+ u l=win(0x4995e8,80,60,500,300,0x2000);I(l+0xa8)=10;I(l+0xac)=40;I(l+0xb0)=460;I(l+0x5c8)=10;I(l+0x5d0)=30;M(0x4c5de0)=l;spin(40);tapk(K_DOWN);CK(tN()==10,"rows %d",tN());for(int i=0;i<9;i++)tapk(K_DOWN);CK(id()==9,"row %d",id());tapk(K_DOWN);I(l+0x5c0)=1;spin(40);CK(id()==10,"row after scroll %d",id());{padHeld=K_LT;InterlockedOr(&padHit,K_LT);spin(60);padR[1]=-1.f;spin(500);int m1=tMode();padR[1]=0;padHeld=0;spin(100);CK(m1==1&&tMode()==1,"L2+R스틱 포커스 유지 %d",m1);CK(tIt(tCur())->type==T_ROW,"줄 유지");padHeld=K_VIEW;InterlockedOr(&padHit,K_VIEW);spin(700);CK(helpOn==1&&hl==hList,"도움말 %d",helpOn);padHeld=0;spin(60);CK(helpOn==1,"떼도 유지");{extern void helpDump(const char*);helpDump("help1.raw");hl=hMain;hn=sizeof hMain/sizeof*hMain;padPS=1;spin(60);helpDump("help2.raw");padPS=0;}tapk(K_A);CK(!helpOn,"닫기");}
  // 그리는 중에는 아무것도 건드리지 않음
  int d0=draws[0]+draws[1];I(0x4b43a4)=1;InterlockedOr(&padHit,K_DOWN);for(int i=0;i<20;i++){coreTick();Sleep(3);}CK(draws[0]+draws[1]==d0,"no draw while drawing");I(0x4b43a4)=0;
  // 듀얼센스 보고
