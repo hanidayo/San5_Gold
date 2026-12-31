@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 사용설명서 (PDF)
+    url: https://github.com/hanidayo/San5_Gold/blob/main/SAM5Pad-manual.pdf
+    about: 설치, 조작법, 잘 안 될 때 해 볼 일
+  - name: 황금판 게임 받기
+    url: https://blog.naver.com/dkaien777
+    about: 패드모드 문의는 이 블로그가 아니라 위의 버그 제보나 문의로 보내 주세요

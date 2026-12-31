@@ -1,0 +1,64 @@
+name: 버그 제보
+description: 패드가 안 먹히거나, 이상하게 움직이거나, 게임이 꺼질 때
+title: "[버그] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        제보해 주셔서 고맙습니다. 아는 만큼만 적으셔도 됩니다.
+        올린 글은 누구나 볼 수 있으니 개인정보는 적지 마세요.
+  - type: textarea
+    id: what
+    attributes:
+      label: 어떤 문제인가요?
+      description: 어느 화면에서 무엇을 눌렀고, 어떻게 되었는지 적어 주세요.
+      placeholder: "예: 장수 목록에서 L2를 누른 채 R스틱을 움직이면 …"
+    validations:
+      required: true
+  - type: dropdown
+    id: pad
+    attributes:
+      label: 패드
+      options:
+        - 듀얼센스 (USB)
+        - 듀얼센스 (블루투스)
+        - 엑스박스 패드
+        - 그 밖의 패드
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: 게임
+      options:
+        - HD판
+        - 클래식판
+        - 둘 다
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: 게임 판 번호
+      description: 게임 위쪽 메뉴의 [버전]에서 볼 수 있습니다.
+      placeholder: v2026.1228.2215
+  - type: input
+    id: mod
+    attributes:
+      label: 패드모드 판 번호
+      description: 게임 폴더의 SAM5Pad.log 첫 줄에 있습니다.
+      placeholder: 0.8.5
+  - type: dropdown
+    id: often
+    attributes:
+      label: 얼마나 자주 생기나요?
+      options:
+        - 할 때마다
+        - 가끔
+        - 한 번
+  - type: textarea
+    id: files
+    attributes:
+      label: SAM5Pad.log와 화면 사진
+      description: 게임 폴더의 SAM5Pad.log 내용을 붙여 넣거나, 파일과 사진을 이 칸에 끌어다 놓으세요. 게임을 다시 켜면 기록이 새로 시작되니 문제가 생긴 뒤 바로 챙겨 주세요.

@@ -1,4 +1,10 @@
 ﻿SAM5Pad 0.8.5 - 삼국지5 황금판 COMPLETE EDITION 패드모드
+맞춘 게임 판: 황금판 v2026.1228.2215   그림으로 된 설명서: SAM5Pad-manual.pdf
+게임 받는 곳: https://blog.naver.com/dkaien777
+
+이 패드모드는 황금판과 별개의 모드입니다. 문의와 버그는 황금판 제작자가 아니라 패드모드 제작자(Hanidayo)에게 보내 주세요.
+  https://github.com/hanidayo/San5_Gold/issues/new/choose
+황금판이 업데이트되면 패드모드가 안 될 수 있습니다. 최대한 빨리 새 게임에 맞춰 업데이트하겠습니다.
 
 설치: 게임을 끄고 winmm.dll 을 게임 폴더(SAM5GOLD_CE_HD.exe 가 있는 곳)에 넣습니다. HD 판과 클래식판 모두 같은 파일을 씁니다.
 설정: 처음 켜면 같은 폴더에 SAM5Pad.ini 가 생깁니다. 진동 세기, 아이콘, 포인터 속도 등을 바꿀 수 있습니다.
@@ -49,5 +55,5 @@
   일기토 모드의 장수 목록에 [능력] [진형] 단추가 보일 때 장수를 고르면 게임이 꺼진 적이 한 번 있습니다.
   진동 세기와 엑스박스 패드는 아직 실제로 확인하지 못했습니다.
 
-문제가 있으면 게임 폴더의 SAM5Pad.log 를 보내 주세요.
+문제가 있으면 위의 제보 주소에 게임 폴더의 SAM5Pad.log 를 함께 올려 주세요.
 SteamOS(Proton): 시작 옵션에 WINEDLLOVERRIDES="winmm=n,b" %command%

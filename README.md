@@ -1,18 +1,35 @@
 # 삼국지5 황금판 패드모드 (SAM5Pad)
 
-Kun님의 **삼국지 V 황금판 COMPLETE EDITION**을 게임패드로 하는 모드입니다.
+**삼국지 V 황금판 COMPLETE EDITION**을 게임패드로 하는 모드입니다. 제작: Hanidayo
 
 - 듀얼센스와 엑스박스 패드 지원 (쓰는 패드에 맞춰 버튼 아이콘이 바뀝니다)
-- HD판(`SAM5GOLD_CE_HD.exe`)과 클래식판(`SAM5GOLD_CE_Classic.exe`) 모두 같은 파일을 씁니다
-- 게임 파일을 바꾸지 않습니다. 이 저장소에는 게임 파일이 들어 있지 않으니 게임은 따로 있어야 합니다
+- HD판(`SAM5GOLD_CE_HD.exe`)과 클래식판(`SAM5GOLD_CE_Classic.exe`) 모두 지원
+- **자동 업데이트 지원**: 새 판이 나오면 게임을 켤 때 저절로 받습니다
+- 게임 파일을 바꾸지 않습니다
+
+| | |
+|---|---|
+| **현재 판** | 0.8.5 |
+| **맞춘 게임 판** | 황금판 **v2026.1228.2215** |
+| **모드 받기** | [SAM5Pad.zip](https://github.com/hanidayo/San5_Gold/releases/latest) |
+| **사용설명서** | [PDF 보기](SAM5Pad-manual.pdf) |
+| **게임 받기** | https://blog.naver.com/dkaien777 |
+| **버그 제보** | [제보하기](https://github.com/hanidayo/San5_Gold/issues/new/choose) |
+
+> [!IMPORTANT]
+> **이 패드모드는 황금판과 별개의 모드입니다.** 패드모드에 대한 문의와 버그는 황금판 제작자가 아니라 패드모드 제작자(Hanidayo)에게 [이곳](https://github.com/hanidayo/San5_Gold/issues/new/choose)으로 보내 주세요.
+
+> [!WARNING]
+> **황금판이 업데이트되면 패드모드가 안 될 수 있습니다.** 최대한 빨리 새 게임에 맞춰 업데이트하겠습니다. 모드 때문에 게임이 안 켜지면 `winmm.dll`을 잠시 다른 곳으로 옮겨 주세요.
 
 ## 설치
 
-1. [SAM5Pad.zip](https://github.com/hanidayo/San5_Gold/raw/main/SAM5Pad.zip)을 받아 압축을 풉니다.
-2. 게임을 끄고, `winmm.dll`을 게임 폴더(`SAM5GOLD_CE_HD.exe`가 있는 곳)에 넣습니다.
-3. 게임을 켜고 패드의 아무 버튼이나 누릅니다.
+1. 게임이 없으면 [황금판 블로그](https://blog.naver.com/dkaien777)에서 받습니다. 이 저장소에는 게임이 들어 있지 않습니다.
+2. [SAM5Pad.zip](https://github.com/hanidayo/San5_Gold/releases/latest)을 받아 압축을 풉니다.
+3. 게임을 끄고, `winmm.dll`을 게임 폴더(`SAM5GOLD_CE_HD.exe`가 있는 곳)에 넣습니다.
+4. 게임을 켜고 패드의 아무 버튼이나 누릅니다. 단추 위에 패드 아이콘이 나오면 된 것입니다.
 
-**업데이트:** 게임을 켤 때 새 판이 있으면 받아 두고, 다음 실행부터 씁니다. 끄려면 `SAM5Pad.ini`에서 `AutoUpdate=0`으로 바꿉니다.
+**업데이트:** 인터넷에 연결되어 있으면 저절로 됩니다. 게임을 켤 때 새 판을 받아 두고, 그다음 실행부터 씁니다. 끄려면 `SAM5Pad.ini`에서 `AutoUpdate=0`으로 바꿉니다.
 
 **제거:** `winmm.dll`과 `SAM5Pad`로 시작하는 파일을 지웁니다.
 
@@ -22,7 +39,15 @@ Kun님의 **삼국지 V 황금판 COMPLETE EDITION**을 게임패드로 하는 �
 
 ## 조작
 
-마우스를 움직이면 바로 마우스 조작으로 돌아갑니다.
+마우스를 움직이면 바로 마우스 조작으로 돌아갑니다. 게임 안에서 Create(보기) 버튼을 길게 누르면 지금 화면의 조작법이 나옵니다.
+
+**듀얼센스**
+
+![듀얼센스 조작](docs/dualsense.png)
+
+**엑스박스 패드**
+
+![엑스박스 패드 조작](docs/xbox.png)
 
 ### 기본
 
@@ -90,8 +115,16 @@ Kun님의 **삼국지 V 황금판 COMPLETE EDITION**을 게임패드로 하는 �
 ## 알려진 점
 
 - 일기토 모드의 장수 목록에 [능력] [진형] 단추가 보일 때 장수를 고르면 게임이 꺼진 적이 한 번 있습니다.
-- 문제가 있으면 게임 폴더의 `SAM5Pad.log`와 함께 [Issues](https://github.com/hanidayo/San5_Gold/issues)에 남겨 주세요.
+- 진동 세기와 엑스박스 패드는 아직 실물로 충분히 확인하지 못했습니다.
+
+## 버그 제보
+
+[제보하기](https://github.com/hanidayo/San5_Gold/issues/new/choose)를 눌러 양식을 채워 주세요. 게임 폴더의 `SAM5Pad.log`를 붙이면 원인을 훨씬 빨리 찾습니다. GitHub 계정이 필요합니다. 이미 올라온 제보는 [여기](https://github.com/hanidayo/San5_Gold/issues)에서 볼 수 있습니다.
 
 ## 소스
 
-`source` 폴더에 있습니다. `source/build.sh`로 빌드합니다.
+`source` 폴더에 있습니다. `source/build.sh`로 빌드합니다. 설명서는 `source/manual/manual.py`로 만듭니다(글꼴: 나눔고딕, SIL OFL).
+
+---
+
+비공식 팬 제작물이며 KOEI TECMO, Sony, Microsoft와 관련이 없습니다.

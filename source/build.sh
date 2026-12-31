@@ -8,4 +8,5 @@ i686-w64-mingw32-windres src/res.rc -O coff -o out/res.o
 i686-w64-mingw32-gcc $F -shared -static-libgcc -o ../winmm.dll src/main.c src/core.c src/hud.c src/input.c src/update.c src/fwd.S out/res.o src/winmm.def -luser32 -lgdi32 -ladvapi32 -lwininet -Wl,--enable-stdcall-fixup -s
 V=$(sed -n 's/#define VERSION "\(.*\)"/\1/p' src/pad.h); B=$(sed -n 's/#define BUILD \([0-9]*\).*/\1/p' src/pad.h)
 cd ..; printf 'build=%s\nversion=%s\nsha256=%s\n' "$B" "$V" "$(sha256sum winmm.dll | cut -d' ' -f1)" > version.txt
-rm -f SAM5Pad.zip; zip -q SAM5Pad.zip winmm.dll SAM5Pad-readme.txt; cat version.txt
+python3 source/manual/manual.py SAM5Pad-manual.pdf # reportlab, pillow 필요
+rm -f SAM5Pad.zip; zip -q SAM5Pad.zip winmm.dll SAM5Pad-readme.txt SAM5Pad-manual.pdf; cat version.txt

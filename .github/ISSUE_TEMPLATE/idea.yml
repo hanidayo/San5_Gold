@@ -1,0 +1,11 @@
+name: 문의, 건의
+description: 궁금한 점, 버튼 배치 의견, 넣었으면 하는 기능
+title: "[문의] "
+labels: ["question"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 내용
+    validations:
+      required: true
