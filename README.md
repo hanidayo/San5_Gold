@@ -11,7 +11,7 @@
 |---|---|
 | **현재 판** | 0.8.5 |
 | **맞춘 게임 판** | 황금판 **v2026.1228.2215** |
-| **모드 받기** | [SAM5Pad.zip](https://github.com/hanidayo/San5_Gold/releases/latest) |
+| **모드 받기** | [SAM5Pad.zip](https://github.com/hanidayo/San5_Gold/raw/main/SAM5Pad.zip) |
 | **사용설명서** | [PDF 보기](SAM5Pad-manual.pdf) |
 | **게임 받기** | https://blog.naver.com/dkaien777 |
 | **버그 제보** | [제보하기](https://github.com/hanidayo/San5_Gold/issues/new/choose) |
@@ -25,7 +25,7 @@
 ## 설치
 
 1. 게임이 없으면 [황금판 블로그](https://blog.naver.com/dkaien777)에서 받습니다. 이 저장소에는 게임이 들어 있지 않습니다.
-2. [SAM5Pad.zip](https://github.com/hanidayo/San5_Gold/releases/latest)을 받아 압축을 풉니다.
+2. [SAM5Pad.zip](https://github.com/hanidayo/San5_Gold/raw/main/SAM5Pad.zip)을 받아 압축을 풉니다.
 3. 게임을 끄고, `winmm.dll`을 게임 폴더(`SAM5GOLD_CE_HD.exe`가 있는 곳)에 넣습니다.
 4. 게임을 켜고 패드의 아무 버튼이나 누릅니다. 단추 위에 패드 아이콘이 나오면 된 것입니다.
 
